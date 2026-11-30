@@ -141,11 +141,19 @@ jobs:
           ls "$out"/tailscale-*.apk
           test -s "$out/packages.adb"
 
+      # 把輸出放進 stage/feed-<arch>/ 再上傳，讓 artifact 內一律帶有 feed-<arch>/ 目錄。
+      # 否則 download-artifact 在 pattern 只符合一個 artifact 時會直接解到 path 底下，
+      # make-site.sh 就找不到 feed-* 子目錄。
+      - name: Stage feed
+        run: |
+          mkdir -p "stage/feed-${{ matrix.arch }}"
+          cp -a "artifacts/bin/packages/${{ matrix.arch }}/${FEEDNAME}/." "stage/feed-${{ matrix.arch }}/"
+
       - name: Upload feed
         uses: actions/upload-artifact@v7
         with:
           name: feed-${{ matrix.arch }}
-          path: artifacts/bin/packages/${{ matrix.arch }}/${{ env.FEEDNAME }}/
+          path: stage/
           if-no-files-found: error
           retention-days: 7
 
@@ -179,6 +187,7 @@ jobs:
         with:
           pattern: feed-*
           path: feeds
+          merge-multiple: true
 
       - name: Derive public key
         env:
@@ -205,4 +214,5 @@ jobs:
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git add VERSION
           git diff --cached --quiet || git commit -m "chore: publish tailscale $TAG"
+          git pull --rebase
           git push
