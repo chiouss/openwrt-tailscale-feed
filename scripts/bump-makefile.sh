@@ -7,7 +7,10 @@
 #   1. 下載 codeload.github.com 上該 tag 的 tarball
 #   2. 計算 sha256 寫入 PKG_HASH
 #   3. 更新 PKG_VERSION，並把 PKG_RELEASE 重設為 1
-# 最後會檢查三個欄位確實被改成預期值，否則以非 0 結束。
+#   4. 把 `include ../../lang/golang/golang-package.mk` 改成以 $(TOPDIR) 為基準的路徑。
+#      官方 Makefile 假設自己位於 feeds/packages/net/tailscale；放進自己的 feed 後
+#      這個相對路徑不存在，SDK 會在 download 階段失敗。
+# 最後會檢查這些欄位確實被改成預期值，否則以非 0 結束。
 
 set -euo pipefail
 
@@ -45,6 +48,11 @@ sed -i -E \
 	-e "s/^PKG_HASH:=.*/PKG_HASH:=${hash}/" \
 	"$makefile"
 
+# 官方 Makefile 用相對路徑引入 golang-package.mk，只在 feeds/packages/net/<pkg> 下成立。
+sed -i 's|^include \.\./\.\./lang/golang/golang-package\.mk$|include $(TOPDIR)/feeds/packages/lang/golang/golang-package.mk|' "$makefile"
+
+grep -Fxq 'include $(TOPDIR)/feeds/packages/lang/golang/golang-package.mk' "$makefile" ||
+	die "golang-package.mk include was not rewritten (upstream Makefile layout changed?)"
 grep -qx "PKG_VERSION:=${ver}" "$makefile" || die "PKG_VERSION was not updated"
 grep -qx "PKG_RELEASE:=1" "$makefile" || die "PKG_RELEASE was not updated"
 grep -qx "PKG_HASH:=${hash}" "$makefile" || die "PKG_HASH was not updated"
