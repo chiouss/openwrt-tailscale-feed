@@ -96,9 +96,6 @@ jobs:
         #          mt7621 = mipsel_24kc, x86/64 = x86_64
         arch:
           - aarch64_cortex-a53
-          - arm_cortex-a7_neon-vfpv4
-          - mipsel_24kc
-          - x86_64
     env:
       TAG: ${{ needs.check.outputs.tag }}
     steps:

@@ -32,7 +32,7 @@ On GitHub: **Settings → Pages → Build and deployment → Source: GitHub Acti
 
 ### 3. First build
 
-**Actions → Build tailscale feed → Run workflow**. The four architectures build in parallel; the first run takes roughly 20–40 minutes because the SDK has to build the Go toolchain first. When it succeeds, the site is available at
+**Actions → Build tailscale feed → Run workflow**. The first run takes roughly 20–40 minutes because the SDK has to build the Go toolchain first. When it succeeds, the site is available at
 `https://chiouss.github.io/openwrt-tailscale-feed/`. After that the schedule checks by itself and only builds when there is a new version.
 
 ## Router setup (apk, OpenWrt 25.12 or later)
@@ -51,7 +51,7 @@ If `apk update` reports no signature error and `apk policy tailscale` shows the 
 
 Edit `matrix.arch` in `.github/workflows/build.yml`. Each name must match the output of `apk --print-arch` on your router and must exist as an OpenWrt SDK container (see the `ARCH` description in [openwrt/gh-action-sdk](https://github.com/openwrt/gh-action-sdk)).
 
-Defaults: `aarch64_cortex-a53` (filogic, mt7622), `arm_cortex-a7_neon-vfpv4` (ipq40xx), `mipsel_24kc` (mt7621), `x86_64`.
+Only `aarch64_cortex-a53` (filogic, mt7622) is built by default. Other common architectures: `arm_cortex-a7_neon-vfpv4` (ipq40xx), `mipsel_24kc` (mt7621), `x86_64`; add them to `matrix.arch` if you need them.
 
 ## Limitations and notes
 

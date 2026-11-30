@@ -32,7 +32,7 @@ GitHub 網頁：**Settings → Pages → Build and deployment → Source: GitHub
 
 ### 3. 第一次編譯
 
-**Actions → Build tailscale feed → Run workflow**。四個架構並行編譯，首次約需 20～40 分鐘（SDK 要先建 Go 工具鏈）。成功後網站出現在
+**Actions → Build tailscale feed → Run workflow**。首次約需 20～40 分鐘（SDK 要先建 Go 工具鏈）。成功後網站出現在
 `https://chiouss.github.io/openwrt-tailscale-feed/`。之後排程會自己檢查，有新版才編譯。
 
 ## 路由器端設定（apk，OpenWrt 25.12 以上）
@@ -51,7 +51,7 @@ apk add tailscale        # 之後用 apk upgrade 即可
 
 編輯 `.github/workflows/build.yml` 的 `matrix.arch`。名稱必須與路由器上 `apk --print-arch` 一致，且在 OpenWrt SDK 容器中存在（見 [openwrt/gh-action-sdk](https://github.com/openwrt/gh-action-sdk) 的 `ARCH` 說明）。
 
-預設：`aarch64_cortex-a53`（filogic、mt7622）、`arm_cortex-a7_neon-vfpv4`（ipq40xx）、`mipsel_24kc`（mt7621）、`x86_64`。
+預設只建置 `aarch64_cortex-a53`（filogic、mt7622）。其他常見架構：`arm_cortex-a7_neon-vfpv4`（ipq40xx）、`mipsel_24kc`（mt7621）、`x86_64`，需要時自行加進 `matrix.arch`。
 
 ## 限制與注意事項
 
