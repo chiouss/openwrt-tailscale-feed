@@ -1,0 +1,211 @@
+name: Build tailscale feed
+
+# 每天檢查上游 tailscale 是否有新 release；有就用官方 net/tailscale 的 Makefile
+# （升版後）搭配 OpenWrt SDK 編譯各架構的 apk，簽章後發佈到 GitHub Pages。
+
+on:
+  schedule:
+    - cron: '17 3 * * *'
+  workflow_dispatch:
+    inputs:
+      version:
+        description: '指定 tailscale 版本（例如 v1.104.7）。留空 = 上游最新 release'
+        required: false
+        type: string
+      force:
+        description: '即使版本沒變也重新編譯'
+        required: false
+        default: false
+        type: boolean
+
+permissions:
+  contents: read
+
+concurrency:
+  group: build-feed
+  cancel-in-progress: false
+
+env:
+  UPSTREAM_REPO: tailscale/tailscale
+  # 同時決定：官方 package Makefile 取自哪個分支，以及使用哪個版本的 SDK 容器。
+  OPENWRT_BRANCH: openwrt-25.12
+  FEEDNAME: tailscale_feed
+
+jobs:
+  check:
+    name: Check upstream version
+    runs-on: ubuntu-latest
+    outputs:
+      tag: ${{ steps.v.outputs.tag }}
+      build: ${{ steps.v.outputs.build }}
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Verify signing key is configured
+        env:
+          APK_PRIVATE_KEY: ${{ secrets.APK_PRIVATE_KEY }}
+        run: |
+          if [ -z "$APK_PRIVATE_KEY" ]; then
+            echo "::error::Secret APK_PRIVATE_KEY is not set. See README.md, step 1."
+            exit 1
+          fi
+
+      - name: Decide whether to build
+        id: v
+        env:
+          GH_TOKEN: ${{ github.token }}
+          INPUT_VERSION: ${{ inputs.version }}
+          INPUT_FORCE: ${{ inputs.force }}
+        run: |
+          set -euo pipefail
+
+          if [ -n "$INPUT_VERSION" ]; then
+            tag=$INPUT_VERSION
+          else
+            tag=$(gh api "repos/${UPSTREAM_REPO}/releases/latest" --jq .tag_name)
+          fi
+          [[ $tag =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]] || { echo "::error::unexpected tag: $tag"; exit 1; }
+
+          current=$(tr -d '[:space:]' < VERSION 2>/dev/null || true)
+          echo "upstream: $tag / published: ${current:-<none>}"
+
+          build=false
+          if [ -n "$INPUT_VERSION" ] || [ "$INPUT_FORCE" = "true" ]; then
+            build=true
+          elif [ -z "$current" ]; then
+            build=true
+          elif [ "$tag" != "$current" ] &&
+               [ "$(printf '%s\n%s\n' "$current" "$tag" | sort -V | tail -n1)" = "$tag" ]; then
+            build=true
+          fi
+
+          echo "tag=$tag" >> "$GITHUB_OUTPUT"
+          echo "build=$build" >> "$GITHUB_OUTPUT"
+          echo "build: $build"
+
+  build:
+    name: Build ${{ matrix.arch }}
+    needs: check
+    if: needs.check.outputs.build == 'true'
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        # SDK 容器的架構名稱，要和路由器上 `apk --print-arch` 的輸出一致。
+        # 常見對照：filogic/mt7622 = aarch64_cortex-a53, ipq40xx = arm_cortex-a7_neon-vfpv4,
+        #          mt7621 = mipsel_24kc, x86/64 = x86_64
+        arch:
+          - aarch64_cortex-a53
+          - arm_cortex-a7_neon-vfpv4
+          - mipsel_24kc
+          - x86_64
+    env:
+      TAG: ${{ needs.check.outputs.tag }}
+    steps:
+      - name: Free disk space
+        run: |
+          sudo rm -rf /usr/local/lib/android /usr/local/.ghcup /usr/share/dotnet /usr/share/swift
+
+      - uses: actions/checkout@v7
+
+      - name: Fetch official net/tailscale package
+        uses: actions/checkout@v7
+        with:
+          repository: openwrt/packages
+          ref: ${{ env.OPENWRT_BRANCH }}
+          path: packages-src
+          sparse-checkout: net/tailscale
+          persist-credentials: false
+
+      - name: Bump package to ${{ env.TAG }}
+        run: |
+          mkdir -p feed/net artifacts
+          cp -a packages-src/net/tailscale feed/net/tailscale
+          bash scripts/bump-makefile.sh feed/net/tailscale/Makefile "$TAG"
+          grep -E '^(PKG_VERSION|PKG_RELEASE|PKG_HASH|PKG_BUILD_DEPENDS|GO_PKG_TAGS):=' feed/net/tailscale/Makefile
+
+      - name: Build with OpenWrt SDK
+        uses: openwrt/gh-action-sdk@v11
+        env:
+          ARCH: ${{ matrix.arch }}-${{ env.OPENWRT_BRANCH }}
+          FEED_DIR: ${{ github.workspace }}/feed
+          ARTIFACTS_DIR: ${{ github.workspace }}/artifacts
+          FEEDNAME: ${{ env.FEEDNAME }}
+          PACKAGES: tailscale
+          INDEX: 1
+          PRIVATE_KEY: ${{ secrets.APK_PRIVATE_KEY }}
+          NO_REFRESH_CHECK: 1
+          NO_SHFMT_CHECK: 1
+
+      - name: Verify build output
+        run: |
+          out="artifacts/bin/packages/${{ matrix.arch }}/${FEEDNAME}"
+          ls -la "$out"
+          ls "$out"/tailscale-*.apk
+          test -s "$out/packages.adb"
+
+      - name: Upload feed
+        uses: actions/upload-artifact@v7
+        with:
+          name: feed-${{ matrix.arch }}
+          path: artifacts/bin/packages/${{ matrix.arch }}/${{ env.FEEDNAME }}/
+          if-no-files-found: error
+          retention-days: 7
+
+      - name: Upload build logs
+        if: failure()
+        uses: actions/upload-artifact@v7
+        with:
+          name: logs-${{ matrix.arch }}
+          path: artifacts/logs/
+          if-no-files-found: ignore
+          retention-days: 7
+
+  publish:
+    name: Publish to GitHub Pages
+    needs: [check, build]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deploy.outputs.page_url }}
+    env:
+      TAG: ${{ needs.check.outputs.tag }}
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Download built feeds
+        uses: actions/download-artifact@v8
+        with:
+          pattern: feed-*
+          path: feeds
+
+      - name: Derive public key
+        env:
+          APK_PRIVATE_KEY: ${{ secrets.APK_PRIVATE_KEY }}
+        run: |
+          printf '%s\n' "$APK_PRIVATE_KEY" | openssl ec -pubout -out "$RUNNER_TEMP/public-key.pem"
+
+      - name: Assemble site
+        run: bash scripts/make-site.sh feeds site "$TAG" "$RUNNER_TEMP/public-key.pem"
+
+      - name: Upload Pages artifact
+        uses: actions/upload-pages-artifact@v5
+        with:
+          path: site
+
+      - name: Deploy to GitHub Pages
+        id: deploy
+        uses: actions/deploy-pages@v5
+
+      - name: Record published version
+        run: |
+          echo "$TAG" > VERSION
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add VERSION
+          git diff --cached --quiet || git commit -m "chore: publish tailscale $TAG"
+          git push
