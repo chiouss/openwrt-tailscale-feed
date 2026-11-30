@@ -56,19 +56,19 @@ touch "$site/.nojekyll"
 {
 	cat <<EOF
 <!doctype html>
-<html lang="zh-Hant"><head><meta charset="utf-8">
+<html lang="en"><head><meta charset="utf-8">
 <title>tailscale feed for OpenWrt</title>
 <style>body{font-family:sans-serif;max-width:46rem;margin:2rem auto;padding:0 1rem}pre{background:#f4f4f4;padding:.8rem;overflow:auto}</style>
 </head><body>
 <h1>tailscale feed for OpenWrt</h1>
-<p>目前版本：<code>${tag}</code>（由官方 <code>net/tailscale</code> Makefile 升版後，用 OpenWrt SDK 編譯）。</p>
-<h2>在路由器上設定（apk，OpenWrt 25.12 以上）</h2>
+<p>Current version: <code>${tag}</code> (built with the OpenWrt SDK from the official <code>net/tailscale</code> Makefile, bumped to this version).</p>
+<h2>Router setup (apk, OpenWrt 25.12 or later)</h2>
 <pre>ARCH=\$(apk --print-arch)
 wget -O /etc/apk/keys/${owner,,}-tailscale.pem ${base}/public-key.pem
 echo "${base}/\$ARCH/packages.adb" &gt;&gt; /etc/apk/repositories.d/customfeeds.list
 apk update
 apk add tailscale</pre>
-<h2>可用架構</h2>
+<h2>Available architectures</h2>
 <ul>
 EOF
 	for arch in "${archs[@]}"; do
