@@ -1,5 +1,7 @@
 # openwrt-tailscale-feed
 
+[English](README.en.md) | [繁體中文](README.md)
+
 自動追上游 [tailscale](https://github.com/tailscale/tailscale) 最新 release 的 OpenWrt 套件 feed。
 
 OpenWrt 官方 feed 的 `net/tailscale` 在穩定版分支更新較慢，這個 repo 用 GitHub Actions 補上這一段：
