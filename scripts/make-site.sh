@@ -63,7 +63,7 @@ touch "$site/.nojekyll"
 <h1>tailscale feed for OpenWrt</h1>
 <p>Current version: <code>${tag}</code> (built with the OpenWrt SDK from the official <code>net/tailscale</code> Makefile, bumped to this version).</p>
 <h2>Router setup (apk, OpenWrt 25.12 or later)</h2>
-<pre>ARCH=\$(apk --print-arch)
+<pre>ARCH=\$(cat /etc/apk/arch)
 wget -O /etc/apk/keys/${owner,,}-tailscale.pem ${base}/public-key.pem
 echo "${base}/\$ARCH/packages.adb" &gt;&gt; /etc/apk/repositories.d/customfeeds.list
 apk update

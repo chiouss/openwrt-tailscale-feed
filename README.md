@@ -38,7 +38,7 @@ GitHub 網頁：**Settings → Pages → Build and deployment → Source: GitHub
 ## 路由器端設定（apk，OpenWrt 25.12 以上）
 
 ```sh
-ARCH=$(apk --print-arch)
+ARCH=$(cat /etc/apk/arch)
 wget -O /etc/apk/keys/chiouss-tailscale.pem https://chiouss.github.io/openwrt-tailscale-feed/public-key.pem
 echo "https://chiouss.github.io/openwrt-tailscale-feed/$ARCH/packages.adb" >> /etc/apk/repositories.d/customfeeds.list
 apk update
@@ -49,7 +49,7 @@ apk add tailscale        # 之後用 apk upgrade 即可
 
 ## 架構清單
 
-編輯 `.github/workflows/build.yml` 的 `matrix.arch`。名稱必須與路由器上 `apk --print-arch` 一致，且在 OpenWrt SDK 容器中存在（見 [openwrt/gh-action-sdk](https://github.com/openwrt/gh-action-sdk) 的 `ARCH` 說明）。
+編輯 `.github/workflows/build.yml` 的 `matrix.arch`。名稱必須與路由器上 `/etc/apk/arch` 的內容一致（注意不是 `apk --print-arch`，後者只回傳 `aarch64` 這類粗略名稱），且在 OpenWrt SDK 容器中存在（見 [openwrt/gh-action-sdk](https://github.com/openwrt/gh-action-sdk) 的 `ARCH` 說明）。
 
 預設只建置 `aarch64_cortex-a53`（filogic、mt7622）。其他常見架構：`arm_cortex-a7_neon-vfpv4`（ipq40xx）、`mipsel_24kc`（mt7621）、`x86_64`，需要時自行加進 `matrix.arch`。
 

@@ -38,7 +38,7 @@ On GitHub: **Settings → Pages → Build and deployment → Source: GitHub Acti
 ## Router setup (apk, OpenWrt 25.12 or later)
 
 ```sh
-ARCH=$(apk --print-arch)
+ARCH=$(cat /etc/apk/arch)
 wget -O /etc/apk/keys/chiouss-tailscale.pem https://chiouss.github.io/openwrt-tailscale-feed/public-key.pem
 echo "https://chiouss.github.io/openwrt-tailscale-feed/$ARCH/packages.adb" >> /etc/apk/repositories.d/customfeeds.list
 apk update
@@ -49,7 +49,7 @@ If `apk update` reports no signature error and `apk policy tailscale` shows the 
 
 ## Architecture list
 
-Edit `matrix.arch` in `.github/workflows/build.yml`. Each name must match the output of `apk --print-arch` on your router and must exist as an OpenWrt SDK container (see the `ARCH` description in [openwrt/gh-action-sdk](https://github.com/openwrt/gh-action-sdk)).
+Edit `matrix.arch` in `.github/workflows/build.yml`. Each name must match the contents of `/etc/apk/arch` on your router (not `apk --print-arch`, which only returns a coarse name such as `aarch64`) and must exist as an OpenWrt SDK container (see the `ARCH` description in [openwrt/gh-action-sdk](https://github.com/openwrt/gh-action-sdk)).
 
 Only `aarch64_cortex-a53` (filogic, mt7622) is built by default. Other common architectures: `arm_cortex-a7_neon-vfpv4` (ipq40xx), `mipsel_24kc` (mt7621), `x86_64`; add them to `matrix.arch` if you need them.
 

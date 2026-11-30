@@ -91,7 +91,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        # SDK 容器的架構名稱，要和路由器上 `apk --print-arch` 的輸出一致。
+        # SDK 容器的架構名稱，要和路由器上 `/etc/apk/arch` 的內容一致（不是 `apk --print-arch`）。
         # 常見對照：filogic/mt7622 = aarch64_cortex-a53, ipq40xx = arm_cortex-a7_neon-vfpv4,
         #          mt7621 = mipsel_24kc, x86/64 = x86_64
         arch:
